@@ -61,18 +61,35 @@ def committee_members(value: object) -> list[str]:
         members = value.tolist()
     else:
         members = [value]
+    names: list[str] = []
+    for item in members:
+        name = text_value(item)
+        if not name:
+            continue
+        parts = [part.strip() for part in re.split(r"\s*[;·|\n]\s*", name) if part.strip()]
+        for part in parts:
+            if "," in part:
+                comma_parts = [piece.strip() for piece in part.split(",") if piece.strip()]
+                if len(comma_parts) % 2 == 0:
+                    names.extend(
+                        f"{comma_parts[index]}, {comma_parts[index + 1]}"
+                        for index in range(0, len(comma_parts), 2)
+                    )
+                else:
+                    names.append(part)
+            else:
+                names.append(part)
     return [
         name
-        for item in members
-        if (name := text_value(item))
-        and name.casefold() not in {"δεν διατίθεται", "δε διατίθεται"}
+        for name in names
+        if name.casefold() not in {"δεν διατίθεται", "δε διατίθεται"}
     ]
 
 
 def abstract_text(value: object) -> str:
     abstract = text_value(value)
     return re.sub(
-        r"^Περίληψη(?:\s*\(Abstract\))?(?=$|[\s:：])\s*[:：]?\s*",
+        r"^\s*Περίληψη(?:\s*\(?Abstract\)?)?(?:\s*[-–—:：])?\s*",
         "",
         abstract,
         count=1,
