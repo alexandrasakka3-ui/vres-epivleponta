@@ -97,6 +97,16 @@ def abstract_text(value: object) -> str:
     )
 
 
+def display_year(value: object) -> str:
+    if value is None or pd.isna(value):
+        return "—"
+    try:
+        year = int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return "—"
+    return str(year) if year <= 2026 else "—"
+
+
 def institution_for_node(institutions: object) -> str:
     if isinstance(institutions, str):
         values = [institutions]
@@ -193,7 +203,7 @@ def render_results(
 
                 details = [
                     f"**Ίδρυμα:** {text_value(row.institution) or '—'}",
-                    f"**Έτος:** {int(row.year) if pd.notna(row.year) else '—'}",
+                    f"**Έτος:** {display_year(row.year)}",
                     f"**Επιβλέπων:** {text_value(row.supervisor_name) or '—'}",
                     f"**Score:** {float(row.score):.4f}",
                 ]
@@ -302,7 +312,7 @@ if submitted:
                 top_k=100,
             )
             recommendations = search_data.recommend_supervisors(
-                results,
+                results.head(50),
                 top_n=10,
             )
             st.session_state["search_results"] = results
