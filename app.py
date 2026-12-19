@@ -153,7 +153,7 @@ def render_network(recommendations: pd.DataFrame) -> None:
         is_recommended = person_id in recommended_ids
         network.add_node(
             person_id,
-            label=name,
+            label=name if is_recommended else "",
             title=f"{name}<br>Εργασίες ως επιβλέπων: {work_count}",
             color=INSTITUTION_COLORS[institution_for_node(node.institutions)],
             size=15 + min(work_count, 100) ** 0.5 * 2,
@@ -172,12 +172,17 @@ def render_network(recommendations: pd.DataFrame) -> None:
             title=f"Κοινές επιτροπές: {weight}",
         )
 
-    components.html(network.generate_html(), height=640, scrolling=True)
     legend = " · ".join(
         f"<span style='color:{INSTITUTION_COLORS[name]}'>●</span> {name}"
         for name in INSTITUTIONS
     )
     st.markdown(legend, unsafe_allow_html=True)
+    st.markdown(
+        "Κάθε κόμβος είναι επιβλέπων ή μέλος επιτροπής. "
+        "Μια γραμμή ενώνει όσους συμμετείχαν μαζί σε επιτροπή· "
+        "όσο πιο παχιά, τόσο περισσότερες κοινές εργασίες"
+    )
+    components.html(network.generate_html(), height=640, scrolling=True)
 
 
 def render_results(
@@ -271,8 +276,9 @@ with st.sidebar:
         """
         **Πηγή δεδομένων:** glossAPI/libduth, elocus και psepheda.
 
-        Τα δεδομένα διατίθενται με άδεια **CC BY-NC-ND 4.0** και προορίζονται
-        για μη εμπορική χρήση.
+        Άδειες των δεδομένων: libduth και psepheda CC BY-NC-ND 4.0, elocus
+        CC BY-NC-SA 4.0. Η χρήση είναι εκπαιδευτική και μη εμπορική. Τα κείμενα
+        των εργασιών ανήκουν στους συγγραφείς τους.
 
         **Περιορισμοί**
         - Η ενοποίηση ονομάτων είναι αυτόματη και μπορεί να έχει λάθη.
