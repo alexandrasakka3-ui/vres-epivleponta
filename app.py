@@ -136,6 +136,17 @@ def render_network(recommendations: pd.DataFrame) -> None:
     _, _, people_counts = load_graph_resources()
     counts = people_counts.set_index("person_id")["n_as_supervisor"].to_dict()
     recommended_ids = set(seed_ids)
+    edge_members = pd.concat(
+        [
+            edges[["person_a", "weight"]].rename(columns={"person_a": "person_id"}),
+            edges[["person_b", "weight"]].rename(columns={"person_b": "person_id"}),
+        ],
+        ignore_index=True,
+    )
+    common_committee_counts = edge_members.groupby("person_id")["weight"].sum()
+    top_common_ids = set(
+        common_committee_counts.nlargest(10).index.astype(str)
+    )
     network = Network(
         height="620px",
         width="100%",
@@ -151,10 +162,15 @@ def render_network(recommendations: pd.DataFrame) -> None:
         name = text_value(node.canonical_name) or person_id
         work_count = int(counts.get(person_id, 0))
         is_recommended = person_id in recommended_ids
+        show_label = is_recommended or person_id in top_common_ids
         network.add_node(
             person_id,
-            label=name if is_recommended else "",
-            title=f"{name}<br>Εργασίες ως επιβλέπων: {work_count}",
+            label=name if show_label else "",
+            title=(
+                f"{name}<br>"
+                f"Ίδρυμα: {institution_for_node(node.institutions)}<br>"
+                f"Εργασίες ως επιβλέπων: {work_count}"
+            ),
             color=INSTITUTION_COLORS[institution_for_node(node.institutions)],
             size=15 + min(work_count, 100) ** 0.5 * 2,
             font={
@@ -182,7 +198,11 @@ def render_network(recommendations: pd.DataFrame) -> None:
         "Μια γραμμή ενώνει όσους συμμετείχαν μαζί σε επιτροπή· "
         "όσο πιο παχιά, τόσο περισσότερες κοινές εργασίες"
     )
-    components.html(network.generate_html(), height=640, scrolling=True)
+    network_html = network.generate_html().replace(
+        "drawGraph();",
+        "const network = drawGraph(); network.fit();",
+    )
+    components.html(network_html, height=640, scrolling=True)
 
 
 def render_results(
