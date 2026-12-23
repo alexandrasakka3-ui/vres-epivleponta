@@ -36,10 +36,8 @@ def load_search_resources():
 
 
 @st.cache_resource
-def load_graph_resources():
-    edges, people = search_data._load_graph()
-    people_counts = pd.read_parquet(DATA_DIR / "people.parquet")
-    return edges, people, people_counts
+def load_people_counts():
+    return pd.read_parquet(DATA_DIR / "people.parquet")
 
 
 def set_example_query(query: str) -> None:
@@ -133,7 +131,7 @@ def render_network(recommendations: pd.DataFrame) -> None:
         st.info("Δεν βρέθηκαν κοινές επιτροπές για αυτούς τους επιβλέποντες.")
         return
 
-    _, _, people_counts = load_graph_resources()
+    people_counts = load_people_counts()
     counts = people_counts.set_index("person_id")["n_as_supervisor"].to_dict()
     recommended_ids = set(seed_ids)
     edge_members = pd.concat(
@@ -148,29 +146,35 @@ def render_network(recommendations: pd.DataFrame) -> None:
         common_committee_counts.nlargest(10).index.astype(str)
     )
     network = Network(
-        height="620px",
+        height="600px",
         width="100%",
         directed=False,
         bgcolor="#ffffff",
         font_color="#263238",
         cdn_resources="in_line",
     )
-    network.barnes_hut()
+    network.barnes_hut(gravity=-8000, spring_length=120)
 
     for node in nodes.itertuples(index=False):
         person_id = str(node.person_id)
-        name = text_value(node.canonical_name) or person_id
+        name = text_value(node.canonical_name)
         work_count = int(counts.get(person_id, 0))
+        common_work_count = int(common_committee_counts.get(person_id, 0))
         is_recommended = person_id in recommended_ids
         show_label = is_recommended or person_id in top_common_ids
+        title_parts = []
+        if name:
+            title_parts.append(name)
+        title_parts.extend(
+            [
+                f"Ίδρυμα: {institution_for_node(node.institutions)}",
+                f"Κοινές εργασίες: {common_work_count}",
+            ]
+        )
         network.add_node(
             person_id,
-            label=name if show_label else "",
-            title=(
-                f"{name}<br>"
-                f"Ίδρυμα: {institution_for_node(node.institutions)}<br>"
-                f"Εργασίες ως επιβλέπων: {work_count}"
-            ),
+            label=name if show_label else " ",
+            title="<br>".join(title_parts),
             color=INSTITUTION_COLORS[institution_for_node(node.institutions)],
             size=15 + min(work_count, 100) ** 0.5 * 2,
             font={
@@ -186,6 +190,7 @@ def render_network(recommendations: pd.DataFrame) -> None:
             str(edge.person_b),
             value=weight,
             title=f"Κοινές επιτροπές: {weight}",
+            scaling={"min": 1, "max": 6},
         )
 
     legend = " · ".join(
@@ -198,10 +203,7 @@ def render_network(recommendations: pd.DataFrame) -> None:
         "Μια γραμμή ενώνει όσους συμμετείχαν μαζί σε επιτροπή· "
         "όσο πιο παχιά, τόσο περισσότερες κοινές εργασίες"
     )
-    network_html = network.generate_html().replace(
-        "drawGraph();",
-        "const network = drawGraph(); network.fit();",
-    )
+    network_html = network.generate_html()
     components.html(network_html, height=640, scrolling=True)
 
 
